@@ -2,9 +2,11 @@ package com.example.conversordemoedaparaviagem
 
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 
 @Composable
 fun AppNavigation() {
@@ -16,25 +18,33 @@ fun AppNavigation() {
     ) {
         composable("local") {
             Local(
-                onAbrirViagem = { navController.irPara("viagem") },
+                onAbrirViagem = { id -> navController.irParaViagem("viagem/$id") },
                 onConversorUniversal = { navController.irPara("conversorUniversal") },
                 onTelaInicial = { navController.popBackStack("local", inclusive = false) }
             )
         }
 
-        composable("viagem") {
+        composable(
+            route = "viagem/{viagemId}",
+            arguments = listOf(navArgument("viagemId") { type = NavType.LongType })
+        ) { entry ->
+            val id = entry.arguments?.getLong("viagemId") ?: return@composable
             Viagem(
                 onTelaInicial = { navController.popBackStack("local", inclusive = false) },
-                onConversor = { navController.irPara("conversor") },
-                onAbrirViagem = { navController.irPara("viagem") }
+                onConversor = { navController.irParaViagem("conversor/$id") },
+                onAbrirViagem = { navController.irParaViagem("viagem/$id") }
             )
         }
 
-        composable("conversor") {
+        composable(
+            route = "conversor/{viagemId}",
+            arguments = listOf(navArgument("viagemId") { type = NavType.LongType })
+        ) { entry ->
+            val id = entry.arguments?.getLong("viagemId") ?: return@composable
             Conversor(
                 onTelaInicial = { navController.popBackStack("local", inclusive = false) },
-                onAbrirViagem = { navController.irPara("viagem") },
-                onConversor = { navController.irPara("conversor") }
+                onAbrirViagem = { navController.irParaViagem("viagem/$id") },
+                onConversor = { navController.irParaViagem("conversor/$id") }
             )
         }
 
@@ -50,4 +60,9 @@ fun NavController.irPara(rota: String) = navigate(rota) {
     popUpTo("local") {saveState = true}
     launchSingleTop = true
     restoreState = true
+}
+
+fun NavController.irParaViagem(rota: String) = navigate(rota) {
+    popUpTo("local")
+    launchSingleTop = true
 }

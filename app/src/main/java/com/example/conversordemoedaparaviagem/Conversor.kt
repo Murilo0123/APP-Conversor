@@ -1,5 +1,6 @@
 package com.example.conversordemoedaparaviagem
 
+import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,12 +35,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.conversordemoedaparaviagem.data.AppDatabase
+import com.example.conversordemoedaparaviagem.data.ViagemComMoeda
 import com.example.conversordemoedaparaviagem.ui.theme.AmbarMoeda
 import com.example.conversordemoedaparaviagem.ui.theme.AzulProfundo
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 
-class ConversorViewModel : ViewModel() {
+class ConversorViewModel(app: Application, savedStateHandle: SavedStateHandle) : AndroidViewModel(app) {
+    private val viagemId: Long = checkNotNull(savedStateHandle.get<Long>("viagemId"))
+
+    val viagem: StateFlow<ViagemComMoeda?> = AppDatabase.getInstance(app).dao()
+        .observarViagem(viagemId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     var valor by mutableStateOf("")
         private set
 
@@ -48,11 +64,12 @@ class ConversorViewModel : ViewModel() {
 }
 @Composable
 fun Conversor(modifier: Modifier = Modifier, onAbrirViagem: () -> Unit, onTelaInicial: () -> Unit, onConversor: () -> Unit, viewModel: ConversorViewModel = viewModel()){
-    var valor = viewModel.valor
-    val dolar = 4.99
+    val valor = viewModel.valor
+    val viagem by viewModel.viagem.collectAsState()
 
-    val valorFinal = valor.replace(",",".").toDoubleOrNull()
-    val resultado = valorFinal?.times(dolar)
+    val moeda = viagem?.moedaCodigo ?: ""
+    val cotacao = viagem?.cotacao
+    val resultado = valor.paraDoubleOuNull()?.let { digitado -> cotacao?.let { digitado * it } }
 
     Column(
         modifier = modifier.fillMaxSize()
@@ -101,7 +118,7 @@ fun Conversor(modifier: Modifier = Modifier, onAbrirViagem: () -> Unit, onTelaIn
                 .padding(16.dp),
             verticalArrangement = Arrangement.Center
         ) {
-            Text("Valor:")
+            Text(if (moeda.isNotEmpty()) "Valor em $moeda:" else "Valor:")
             TextField(
                 value = valor,
                 onValueChange = { viewModel.onValorChange(it) },
@@ -115,23 +132,24 @@ fun Conversor(modifier: Modifier = Modifier, onAbrirViagem: () -> Unit, onTelaIn
                 )
             )
             Text(
-                "Cotação: R$ $dolar".replace(".", ","),
+                text = if (cotacao != null) "Cotação: ≈ ${formatarReal(cotacao)}" else "Cotação indisponível",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier
-                            .padding(top = 8.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.secondaryContainer,
+                    .padding(top = 8.dp)
+                    .background(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
                         shape = RoundedCornerShape(6.dp)
-                            )
-                .padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
             )
             Spacer(Modifier.height(16.dp))
             Text("Valor convertido:")
             Text(
-                text = resultado?.let {
-                    "R$ ${String.format(format = "%.2f", it)}"
-                } ?: "R$ 0,00", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary
+                text = formatarReal(resultado ?: 0.0),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.tertiary
             )
         }
 

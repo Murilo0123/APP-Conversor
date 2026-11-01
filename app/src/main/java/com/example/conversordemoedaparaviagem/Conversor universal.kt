@@ -1,7 +1,9 @@
 package com.example.conversordemoedaparaviagem
 
+import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Calculate
@@ -22,36 +25,64 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.conversordemoedaparaviagem.data.AppDatabase
+import com.example.conversordemoedaparaviagem.data.MoedaEntity
 import com.example.conversordemoedaparaviagem.ui.theme.AmbarMoeda
 import com.example.conversordemoedaparaviagem.ui.theme.AzulProfundo
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 
-class ConversorUniversalViewModel : ViewModel() {
+class ConversorUniversalViewModel(app: Application) : AndroidViewModel(app) {
+    private val dao = AppDatabase.getInstance(app).dao()
+
     var valorUniversal by mutableStateOf("")
         private set
 
     fun onValorChange(novo: String) {
         valorUniversal = novo
     }
+
+    val moedas: StateFlow<List<MoedaEntity>> = dao.observarMoedas()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val codigoSelecionado = MutableStateFlow<String?>(null)
+
+    val moedaSelecionada: StateFlow<MoedaEntity?> =
+        combine(moedas, codigoSelecionado) { lista, codigo ->
+            lista.firstOrNull { it.codigo == codigo } ?: lista.firstOrNull()
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun selecionarMoeda(codigo: String) {
+        codigoSelecionado.value = codigo
+    }
 }
 @Composable
 fun ConversorUniversal(modifier: Modifier = Modifier, onTelaInicial: () -> Unit, onConversorUniversal: () -> Unit, viewModel: ConversorUniversalViewModel = viewModel()){
-    var valorUniversal = viewModel.valorUniversal
-    val dolar = 4.99
+    val valorUniversal = viewModel.valorUniversal
+    val moedas by viewModel.moedas.collectAsState()
+    val moedaSelecionada by viewModel.moedaSelecionada.collectAsState()
 
-    val valorFinal = valorUniversal.replace(",",".").toDoubleOrNull()
-    val resultado = valorFinal?.times(dolar)
+    val cotacao = moedaSelecionada?.cotacao
+    val resultado = valorUniversal.paraDoubleOuNull()?.let { digitado -> cotacao?.let { digitado * it } }
 
     Column(
         modifier = modifier.fillMaxSize(),
@@ -91,33 +122,40 @@ fun ConversorUniversal(modifier: Modifier = Modifier, onTelaInicial: () -> Unit,
                 .padding(16.dp),
             verticalArrangement = Arrangement.Center
         ) {
-            //adicionar lista de moedas cadastradas
             Text("Moeda:")
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(1) {
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = RoundedCornerShape(8.dp)
+            if (moedas.isEmpty()) {
+                Text(
+                    "Nenhuma moeda cadastrada.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(moedas, key = { it.codigo }) { moeda ->
+                        val selecionada = moeda.codigo == moedaSelecionada?.codigo
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { viewModel.selecionarMoeda(moeda.codigo) }
+                                .background(
+                                    color = if (selecionada) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = if (selecionada) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outline,
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                moeda.codigo,
+                                color = if (selecionada) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold
                             )
-                            .border(
-                                width = 1.dp,
-                                color = MaterialTheme.colorScheme.primary,
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .padding(
-                                horizontal = 10.dp,
-                                vertical = 4.dp
-                            )
-                    ) {
-                        Text(
-                            "USD",
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.Bold
-                        )
+                        }
                     }
                 }
             }
@@ -129,13 +167,21 @@ fun ConversorUniversal(modifier: Modifier = Modifier, onTelaInicial: () -> Unit,
                 placeholder = { Text("Digite o valor") },
                 shape = RoundedCornerShape(12.dp)
             )
-            Text("Cotação: R$ $dolar".replace(".",","), fontSize = 12.sp)
+            Text(
+                text = if (cotacao != null) {
+                    "Cotação: ≈ ${formatarReal(cotacao)}"
+                } else {
+                    "Cotação indisponível"
+                },
+                fontSize = 12.sp
+            )
             Spacer(Modifier.height(16.dp))
             Text("Valor convertido:")
             Text(
-                text = resultado?.let {
-                    "R$ ${String.format(format = "%.2f", it)}"
-                } ?: "R$ 0,00", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary
+                text = formatarReal(resultado ?: 0.0),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.tertiary
             )
         }
 
