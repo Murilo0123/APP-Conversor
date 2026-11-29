@@ -1,6 +1,7 @@
 package com.example.conversordemoedaparaviagem
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -9,8 +10,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 
 @Composable
-fun AppNavigation() {
+fun AppNavigation(chatRepository: ChatRepository) {
     val navController = rememberNavController()
+
 
     NavHost(
         navController = navController,
@@ -18,6 +20,7 @@ fun AppNavigation() {
     ) {
         composable("local") {
             Local(
+                chatRepository = chatRepository,
                 onAbrirViagem = { id -> navController.irParaViagem("viagem/$id") },
                 onConversorUniversal = { navController.irPara("conversorUniversal") },
                 onTelaInicial = { navController.popBackStack("local", inclusive = false) }
@@ -32,7 +35,7 @@ fun AppNavigation() {
             Viagem(
                 onTelaInicial = { navController.popBackStack("local", inclusive = false) },
                 onConversor = { navController.irParaViagem("conversor/$id") },
-                onAbrirViagem = { navController.irParaViagem("viagem/$id") }
+                onAbrirViagem = { navController.irParaViagem("viagem/$id") },
             )
         }
 

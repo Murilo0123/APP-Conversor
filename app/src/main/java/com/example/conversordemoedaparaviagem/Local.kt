@@ -101,100 +101,109 @@ fun Local(
     onAbrirViagem: (Long) -> Unit,
     onConversorUniversal: () -> Unit,
     onTelaInicial: () -> Unit,
+    chatRepository: ChatRepository,
     viewModel: LocalViewModel = viewModel()
 ) {
     val viagens by viewModel.viagens.collectAsState()
     var mostrarDialogo by remember { mutableStateOf(false) }
     var viagemParaExcluir by remember { mutableStateOf<ViagemComMoeda?>(null) }
 
-    Column(
-        Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .background(color = AzulProfundo)
-                .padding(16.dp). padding(top = 32.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("Conversor de Viagem".uppercase(), fontWeight = FontWeight.Bold, color = Color.White)
-        }
-        Spacer(Modifier.height(32.dp))
-
+    Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier
-                .padding(start = 16.dp, end = 16.dp)
-                .weight(1f)
+            Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Viagens:", fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(16.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .background(color = AzulProfundo)
+                    .padding(16.dp). padding(top = 32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Conversor de Viagem".uppercase(), fontWeight = FontWeight.Bold, color = Color.White)
+            }
+            Spacer(Modifier.height(32.dp))
 
-            if (viagens.isEmpty()) {
-                Text(
-                    "Nenhuma viagem cadastrada ainda.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(viagens, key = { it.id }) { viagem ->
-                        CartaoViagem(
-                            viagem = viagem,
-                            onAbrir = { onAbrirViagem(viagem.id) },
-                            onExcluir = { viagemParaExcluir = viagem }
+            Column(
+                Modifier
+                    .padding(start = 16.dp, end = 16.dp)
+                    .weight(1f)
+            ) {
+                Text("Viagens:", fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(16.dp))
+
+                if (viagens.isEmpty()) {
+                    Text(
+                        "Nenhuma viagem cadastrada ainda.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(viagens, key = { it.id }) { viagem ->
+                            CartaoViagem(
+                                viagem = viagem,
+                                onAbrir = { onAbrirViagem(viagem.id) },
+                                onExcluir = { viagemParaExcluir = viagem }
+                            )
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = { viewModel.limparErro(); mostrarDialogo = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+                    .clip(shape = RoundedCornerShape(12.dp))
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = "Adicionar viagem"
+                    )
+                    Text("Adicionar viagem")
+                }
+            }
+
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .background(color = AzulProfundo)
+                    .padding(16.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceAround
+                ) {
+                    IconButton(onClick = {onTelaInicial()}) {
+                        Icon(
+                            imageVector = Icons.Filled.Home,
+                            contentDescription = "Home",
+                            tint = AmbarMoeda
+                        )
+                    }
+
+                    IconButton(onClick = {onConversorUniversal()}){
+                        Icon(
+                            imageVector = Icons.Filled.Calculate,
+                            contentDescription = "Conversor",
+                            tint = Color.White
                         )
                     }
                 }
             }
         }
 
-        Button(
-            onClick = { viewModel.limparErro(); mostrarDialogo = true },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-                .clip(shape = RoundedCornerShape(12.dp))
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = "Adicionar viagem"
-                )
-                Text("Adicionar viagem")
-            }
-        }
-
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .background(color = AzulProfundo)
-                .padding(16.dp)
-        ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceAround
-            ) {
-                IconButton(onClick = {onTelaInicial()}) {
-                    Icon(
-                        imageVector = Icons.Filled.Home,
-                        contentDescription = "Home",
-                        tint = AmbarMoeda
-                    )
-                }
-
-                IconButton(onClick = {onConversorUniversal()}){
-                    Icon(
-                        imageVector = Icons.Filled.Calculate,
-                        contentDescription = "Conversor",
-                        tint = Color.White
-                    )
-                }
-            }
-        }
+        RoteiristaChatOverlay(
+            repository = chatRepository,
+            bottomBarHeight = 135.dp
+        )
     }
+
     if (mostrarDialogo) {
         DialogAdicionarViagem(
             salvando = viewModel.salvando,
@@ -252,4 +261,3 @@ private fun CartaoViagem(viagem: ViagemComMoeda, onAbrir: () -> Unit, onExcluir:
         }
     }
 }
-
