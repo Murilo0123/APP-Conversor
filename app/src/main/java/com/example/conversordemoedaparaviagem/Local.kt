@@ -120,7 +120,7 @@ fun Local(
                     .padding(16.dp). padding(top = 32.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Conversor de Viagem".uppercase(), fontWeight = FontWeight.Bold, color = Color.White)
+                Text("Roteiro no Bolso".uppercase(), fontWeight = FontWeight.Bold, color = Color.White)
             }
             Spacer(Modifier.height(32.dp))
 
